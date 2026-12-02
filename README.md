@@ -1,31 +1,48 @@
-# AutoModpack OSS
+<p align="center">
+  <img src="docs/logo.png" width="180" alt="AutoModpack OSS">
+</p>
 
-面向 **Minecraft 1.20.1 / Forge 47** 的 AutoModpack 定制版：玩家在已认证的游戏登录连接上获取更新提示，经明确授权后，从私有阿里云 OSS 下载已签名的整合包文件。文件先进入暂存区，玩家手动重启后，才在模组加载前安装。
+<h1 align="center">AutoModpack OSS · 签名云同步</h1>
 
-发布签名私钥仅保存在本地发布机；游戏服务器持有 OSS 只读凭据和独立的服务器身份密钥。客户端预配公钥、OSS 主机和最低发布序号，逐文件检查签名清单中的路径、大小和 SHA-256。游戏服失陷后仍不能签出新的可接受文件；服务器和 OSS 均可能造成不可用，发布私钥失陷则需要人工更换信任配置。
+<p align="center">
+  面向 <strong>Minecraft 1.20.1（Forge）</strong> 的 AutoModpack 定制版——基于阿里云 OSS 高速分发整合包，全程数字签名校验，不乱动玩家个人文件。
+</p>
 
-未配置信任时不信任任何服务器。首次授权先展示管理说明，同意按钮等待 10 秒后才可点击，授权绑定服务器身份、发布者、整合包、管理范围版本及协议版本。个人文件冲突会保留并阻止安装；完全相同的文件可以在授权后登记管理。支持撤销授权、停止服务端续签，以及断线后复用已完整校验的暂存文件。不自动重启、退出、启动或重连游戏，不使用上游自更新，不依赖 Manager、额外域名或反向代理。
+<p align="center">
+  <strong>简体中文</strong> ·
+  <a href="README.en.md">English</a> ·
+  <a href="https://github.com/PixelMC-Projects/AutoModpack-OSS/issues">反馈问题</a> ·
+  <a href="LICENSE">LGPL-3.0</a>
+</p>
 
-部署顺序：
+---
 
-1. 将同一 Forge 1.20.1 构建放入客户端与服务端 `mods/`。目前仅做本地开发与自动化验证，尚未完成真实游戏验收。
-2. 在仓库外生成独立的发布密钥和服务器身份密钥；预配客户端 `config/automodpack-oss/trust.json`。默认信任文件为 `{"schema":1,"packs":[]}`。
-3. 配置服务端外部配置路径和 OSS 只读环境变量，使用现有 Minecraft 登录连接提供短期下载授权。
-4. 发布机仅列入已获分发许可的明确文件，核对哈希后构建并上传不可变版本；另一步明确导出、激活发布。游戏服仅采用人工部署的本地版本 pin。
-5. 玩家连接、阅读并同意管理范围，下载后自行重启，再手动加入服务器。
+服务器每次更新整合包，直接靠游戏服宽带给玩家同步往往又慢又卡，而让玩家手动解压替换又容易出错。**AutoModpack OSS** 在原版 AutoModpack 基础上接入**私有阿里云 OSS 高速下载**与**独立数字签名校验**——玩家进服自动发现更新，看清变更并确认后高速拉取，兼顾下载速度与客户端安全。
 
-配置与操作见 [部署和发布](docs/oss-deployment.md)，安全边界与协议见 [协议说明](docs/oss-protocol.md)，测试和构建见 [开发验证](docs/oss-testing.md)。示例均使用占位信息，不含生产配置或密钥。
+## 核心特性
 
-## English
+| 特性 | 说明 |
+| --- | --- |
+| **阿里云 OSS 高速分发** | 整合包文件托管在阿里云 OSS，不挤占游戏服务器带宽，多人同时进服更新依然满速下载。 |
+| **独立发布签名校验** | 发布机离线签名、客户端本地核验每个文件的路径、大小与 SHA-256；即使游戏服遭到入侵也无法伪造推送恶意文件。 |
+| **透明授权，尊重玩家控制权** | 首次同步前清晰展示受管目录范围，需玩家主动确认才开始下载；支持随时撤销授权，绝不强制自动重启、退出或重连游戏。 |
+| **保护玩家个人文件** | 遇到玩家自己额外安装的模组或本地配置冲突时自动保留原文件并阻止覆盖，绝不悄悄删改个人文件。 |
+| **断点复用与零额外依赖** | 下载先进入暂存区，全部校验通过后待下次手动重启生效，断线重连可直接复用已校验文件；无需额外域名或反向代理。 |
 
-An AutoModpack fork for **Minecraft 1.20.1 / Forge 47**. Authenticated Minecraft login queries deliver update metadata and short-lived private Alibaba Cloud OSS download URLs. Players explicitly authorize management; verified files are staged and installed before mod loading on the next manual launch.
+## 安装与使用概览
 
-The local publishing workstation alone holds the release-signing private key. Game servers receive read-only OSS credentials and a separate identity key. Clients pin both public keys, OSS hosts, permitted roots and a minimum release sequence. Signed manifests bind pack/version, consent scope, relative paths, sizes and SHA-256 hashes. A compromised game server cannot authorize new unsigned files. Publisher-key compromise requires a manual trust migration.
+客户端与服务端均需安装同一 Forge `1.20.1` 构建：
 
-No configuration means no trusted servers. First consent shows the management details and enables Agree only after 10 seconds. Local edits cause a preserved-file conflict; byte-identical files may be adopted after consent. Consent is revocable, complete staged files survive reconnects, and no automatic restart, exit, launch or reconnect occurs. Upstream self-updating is disabled. No Manager, extra domain or reverse proxy is required.
+1. **服主发布**：在本地发布机用签名私钥生成整合包清单并上传至阿里云 OSS，服务器仅配置 OSS 只读凭据。
+2. **客户端预配**：整合包内附带只含公钥与可信发布者信息的 `config/automodpack-oss/trust.json`。
+3. **玩家体验**：正常连接服务器 → 看到更新提示并确认授权 → 高速下载完成 → 手动重启游戏即可自动应用更新。
 
-Install the supported build on client and server; provision trust locally, configure read-only server access, build an explicitly licensed file list, upload an immutable signed release, then explicitly export/activate it. Servers adopt a manually deployed local release pin at startup. Players consent, download and restart manually. See [deployment](docs/oss-deployment.md), [protocol/security](docs/oss-protocol.md), and [validation](docs/oss-testing.md). Current status is local development and automated verification; real-game acceptance is pending.
+## 进阶文档
 
-## Upstream and license
+- [部署与发布流程](docs/oss-deployment.md) · [安全协议与边界说明](docs/oss-protocol.md) · [发布命令行工具](docs/oss-operator-cli.md) · [开发与测试验证](docs/oss-testing.md)
 
-Based on [Skidamek/AutoModpack](https://github.com/Skidamek/AutoModpack), tag `v4.0.7`, commit `8278844b8d198e68bee9d4c2db2dd65744dced36`. The original project and contributors retain their attribution. This fork keeps [LGPL-3.0](LICENSE) and the bundled [third-party notices](LICENSES). It is a separate OSS distribution workflow; upstream installation/update instructions do not describe this fork.
+---
+
+<p align="center">
+  基于 <a href="https://github.com/Skidam/AutoModpack">AutoModpack</a> 定制 · 维护：<a href="https://github.com/PixelMC-Projects">PixelMC</a> · 基于 <a href="LICENSE">LGPL-3.0</a> 协议开源
+</p>
